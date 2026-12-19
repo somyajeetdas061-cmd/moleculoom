@@ -67,6 +67,22 @@ class ManusSessionTests(unittest.TestCase):
             })
             self.assertEqual(rejected.status_code, 400)
 
+    def test_oauth_start_accepts_forwarded_public_origin_from_dev_proxy(self):
+        env = {
+            "MANUS_PROJECT_ID": "project-one",
+            "MANUS_OAUTH_PORTAL_URL": "https://auth.example",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            response = self.client.post("/api/auth/start", headers={
+                "Origin": "http://localhost:5173",
+                "Host": "127.0.0.1:8000",
+                "X-Forwarded-Host": "localhost:5173",
+                "X-Forwarded-Proto": "http",
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        query = parse_qs(urlsplit(response.json()["redirectUrl"]).query)
+        self.assertEqual(query["redirectUri"], ["http://localhost:5173/api/auth/callback"])
+
     def test_session_token_rejects_empty_or_oversized_open_id(self):
         env = {"MANUS_PROJECT_ID": "project-one", "MANUS_JWT_SECRET": "test-signing-secret"}
         for open_id in ("", "x" * 192):
